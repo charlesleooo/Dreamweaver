@@ -144,7 +144,7 @@ func _on_load_game_pressed() -> void:
 func _on_try_weaving_pressed() -> void:
 	if SceneFader.is_busy():
 		return
-	SceneFader.fade_to_scene(SampleWeave.SCENE)
+	SceneFader.fade_to_scene(DreamLoom.SCENE)
 
 
 func _build_chapter_picker() -> void:

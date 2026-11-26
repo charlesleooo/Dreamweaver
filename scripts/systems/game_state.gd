@@ -19,6 +19,8 @@ var lives := MAX_LIVES
 var current_chapter := 0
 var unlocked_houses: Array = [1]
 var completed_houses: Array = []
+var woven_pieces: Array = []
+var final_cloth_collected: bool = false
 var essences: Array = []
 var items: Array = []
 var lore: Array = []
@@ -57,6 +59,8 @@ func new_game() -> void:
 	current_chapter = 0
 	unlocked_houses = [1]
 	completed_houses = []
+	woven_pieces = []
+	final_cloth_collected = false
 	essences = []
 	items = []
 	lore = []
@@ -84,6 +88,8 @@ func load_from_account() -> void:
 	# JSON round-trips ints as floats; coerce so Array.has(1) works again.
 	unlocked_houses = _as_int_array(data.get("unlocked_houses", [1]))
 	completed_houses = _as_int_array(data.get("completed_houses", []))
+	woven_pieces = _as_int_array(data.get("woven_pieces", []))
+	final_cloth_collected = bool(data.get("final_cloth_collected", false))
 	essences = _as_string_array(data.get("essences", []))
 	items = _as_string_array(data.get("items", []))
 	lore = _as_string_array(data.get("lore", []))
@@ -127,6 +133,8 @@ func save() -> void:
 		"current_chapter": current_chapter,
 		"unlocked_houses": unlocked_houses,
 		"completed_houses": completed_houses,
+		"woven_pieces": woven_pieces,
+		"final_cloth_collected": final_cloth_collected,
 		"essences": essences,
 		"items": items,
 		"lore": lore,
@@ -228,6 +236,27 @@ func complete_house(house_id: int) -> void:
 	unlock_house(house_id + 1)
 	quiz_mistakes = 0
 	progress_changed.emit()
+	save()
+
+
+func collect_woven_piece(chapter: int) -> void:
+	var chapter_id: int = clampi(chapter, 1, 5)
+	if _int_array_has(woven_pieces, chapter_id):
+		return
+	woven_pieces.append(chapter_id)
+	inventory_changed.emit()
+	save()
+
+
+func has_woven_piece(chapter: int) -> bool:
+	return _int_array_has(woven_pieces, chapter)
+
+
+func collect_final_cloth() -> void:
+	if woven_pieces.size() < 5:
+		return
+	final_cloth_collected = true
+	inventory_changed.emit()
 	save()
 
 

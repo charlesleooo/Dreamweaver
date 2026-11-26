@@ -3,6 +3,8 @@ extends Control
 ## Main-menu trial of a pixel-drafted T'nalak-inspired cloth. The player ties
 ## the resist spots, dyes the open warp, then packs each pick into the cloth.
 
+signal finished(success: bool)
+
 const SCENE := "res://scenes/minigames/SampleWeave.tscn"
 const THREADS := 12
 const PICKS := 12
@@ -10,9 +12,13 @@ const PICKS := 12
 const FONT_TITLE := preload("res://assets/fonts/Cinzel-Bold.ttf")
 const FONT_BODY := preload("res://assets/fonts/CrimsonPro-Regular.ttf")
 const FONT_ITALIC := preload("res://assets/fonts/CrimsonPro-Italic.ttf")
+const CLOTH_POPUP_SCENE := preload("res://scenes/minigames/ClothPopup.tscn")
+const CLOTH_INVENTORY_SCENE := preload("res://scenes/minigames/ClothInventory.tscn")
 
 enum Dye { CREAM, RED, BLACK }
 enum Phase { TIE_CREAM, TIE_RED, BEAT, FINISHED }
+
+@export var assigned_pattern_id := ""
 
 var phase: Phase = Phase.TIE_CREAM
 var dream: Array = []
@@ -37,6 +43,10 @@ var _status: Label
 var _action: Button
 var _intro: Control
 var _steps: Array[Label] = []
+var _chapter: int = 1
+var _cloth_popup: ClothPopup
+var _cloth_inventory: ClothInventory
+var _collected_flow_open: bool = false
 
 
 static func ink(dye: int) -> Color:
@@ -52,6 +62,7 @@ static func ink(dye: int) -> Color:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = load("res://assets/themes/dreamweaver.tres") as Theme
+	_chapter = _chapter_from_pattern()
 	_build()
 	_reset_cloth(true)
 
@@ -101,6 +112,7 @@ func _reset_cloth(show_intro := false) -> void:
 	_slam = 0.0
 	_match = 0.0
 	_intro_open = show_intro
+	_collected_flow_open = false
 	if _intro != null:
 		_intro.visible = show_intro
 	_dream_card.pattern = dream
@@ -344,7 +356,118 @@ func _on_action() -> void:
 		Phase.BEAT:
 			_try_beat()
 		Phase.FINISHED:
-			_reset_cloth(false)
+			_show_collected_flow()
+
+
+func _chapter_from_pattern() -> int:
+	if assigned_pattern_id.begins_with("house_"):
+		var parsed: int = int(assigned_pattern_id.trim_prefix("house_"))
+		if parsed >= 1 and parsed <= 5:
+			return parsed
+	return clampi(GameState.current_chapter, 1, 5)
+
+
+func _show_collected_flow() -> void:
+	if _collected_flow_open:
+		return
+	_collected_flow_open = true
+	_action.disabled = true
+	if _cloth_popup == null:
+		_cloth_popup = CLOTH_POPUP_SCENE.instantiate() as ClothPopup
+		_cloth_popup.collect_pressed.connect(_on_collected_piece_added)
+		_cloth_popup.z_index = 300
+		add_child(_cloth_popup)
+	if _chapter == 5:
+		_cloth_popup.show_final(_final_cloth_data())
+	else:
+		_cloth_popup.show_piece(_piece_data(_chapter))
+
+
+func _on_collected_piece_added() -> void:
+	if _chapter == 5:
+		GameState.collect_woven_piece(5)
+		GameState.collect_final_cloth()
+		_cloth_popup.hide_popup()
+		_show_collection_inventory(true)
+		return
+	GameState.collect_woven_piece(_chapter)
+	_cloth_popup.hide_popup()
+	_show_collection_inventory(false)
+
+
+func _show_collection_inventory(final_cloth: bool) -> void:
+	if _cloth_inventory == null:
+		_cloth_inventory = CLOTH_INVENTORY_SCENE.instantiate() as ClothInventory
+		_cloth_inventory.weave_chapter_pressed.connect(_continue_after_inventory)
+		_cloth_inventory.back_to_menu_pressed.connect(_continue_after_inventory)
+		add_child(_cloth_inventory)
+	var pieces: Array[Dictionary] = []
+	for chapter_id in GameState.woven_pieces:
+		pieces.append(_piece_data(int(chapter_id)))
+	_cloth_inventory.show_inventory(pieces, final_cloth, 5 if final_cloth else _piece_slot(_chapter))
+
+
+func _continue_after_inventory(chapter: int = 0) -> void:
+	if _cloth_inventory != null:
+		_cloth_inventory.clear_inventory()
+	finished.emit(true)
+
+
+func _piece_data(chapter: int) -> Dictionary:
+	var names: Array[String] = ["", "Heart Diamond", "River Zigzag", "Star Bloom", "Dreamer's Eye", "Fu Dalu's Dream"]
+	var lore: Array[String] = [
+		"",
+		"A first remembered shape, held carefully in the warp.",
+		"A river path carries the dream from one House to the next.",
+		"Stars gather wherever patient hands make room for light.",
+		"The watchful eye of the ancestors keeps the woven path.",
+		"Fu Dalu's dream joins every remembered thread.",
+	]
+	var files: Array[String] = [
+		"",
+		"chapter1_heart_diamond.png",
+		"chapter2_river_zigzag.png",
+		"chapter3_star_bloom.png",
+		"chapter4_dreamers_eye.png",
+		"chapter5_fu_dalu.png",
+	]
+	var chapter_id: int = clampi(chapter, 1, 5)
+	return {
+		"chapter": chapter_id,
+		"name": names[chapter_id],
+		"lore": lore[chapter_id],
+		"errors": 0,
+		"time": 0.0,
+		"texture_path": "res://textured/%s" % files[chapter_id],
+		"slot": _piece_slot(chapter_id),
+	}
+
+
+func _piece_slot(chapter: int) -> int:
+	match chapter:
+		1:
+			return 0
+		2:
+			return 1
+		3:
+			return 3
+		4:
+			return 4
+		5:
+			return 2
+		_:
+			return -1
+
+
+func _final_cloth_data() -> Dictionary:
+	return {
+		"name": "The Final Cloth",
+		"lore": "Five woven dreams are one cloth, and the restored world carries their story onward.",
+		"errors": 0,
+		"time": 0.0,
+		"texture_path": "res://textured/full_cloth_all_5_pieces.png",
+		"rank": "Dreamkeeper",
+	}
 
 
 func _on_tie_began(cell: Vector2i) -> void:
@@ -436,6 +559,8 @@ func _try_beat() -> void:
 		_match = _score()
 	_sync_loom()
 	_refresh()
+	if phase == Phase.FINISHED:
+		_show_collected_flow()
 
 
 func _score() -> float:
@@ -572,7 +697,7 @@ func _action_for_phase() -> String:
 		Phase.BEAT:
 			return "PACK NEXT ROW"
 		_:
-			return "WEAVE AGAIN"
+			return "VIEW COLLECTED CLOTH"
 
 
 func _build_intro() -> void:

@@ -9,6 +9,12 @@ const GEAR_ICONS := {
 	"lewet_staff": preload("res://assets/images/props/lewet_staff.png"),
 	"tnalak_cloth": preload("res://assets/images/props/tnalak_cloth.png"),
 	"master_pattern": preload("res://assets/images/props/master_pattern_cloth.png"),
+	"cloth_chapter_1": preload("res://textured/chapter1_heart_diamond.png"),
+	"cloth_chapter_2": preload("res://textured/chapter2_river_zigzag.png"),
+	"cloth_chapter_3": preload("res://textured/chapter3_star_bloom.png"),
+	"cloth_chapter_4": preload("res://textured/chapter4_dreamers_eye.png"),
+	"cloth_chapter_5": preload("res://textured/chapter5_fu_dalu.png"),
+	"final_cloth": preload("res://textured/full_cloth_all_5_pieces.png"),
 }
 const DYE_ICONS := {
 	"black": preload("res://assets/images/hub_crossroads/icon_dot_black.png"),
@@ -347,6 +353,30 @@ func _collect() -> Array[Dictionary]:
 			"glyph": _glyph_for_item(id),
 			"icon": GEAR_ICONS.get(id),
 			"tint": Palette.GOLD_BRASS,
+		})
+	for chapter in GameState.woven_pieces:
+		var chapter_id: int = int(chapter)
+		var names: Array[String] = ["", "Heart Diamond", "River Zigzag", "Star Bloom", "Dreamer's Eye", "Fu Dalu's Dream"]
+		entries.append({
+			"id": "gear:cloth_chapter:%d" % chapter_id,
+			"kind": "gear",
+			"kind_label": "COLLECTED CLOTH",
+			"title": names[clampi(chapter_id, 1, 5)],
+			"text": "A piece of the Dream Loom, collected after Chapter %d." % chapter_id,
+			"glyph": "cloth",
+			"icon": GEAR_ICONS.get("cloth_chapter_%d" % chapter_id),
+			"tint": Palette.GOLD_BRASS,
+		})
+	if GameState.final_cloth_collected:
+		entries.append({
+			"id": "gear:final_cloth",
+			"kind": "gear",
+			"kind_label": "FINAL CLOTH",
+			"title": "The Final Cloth",
+			"text": "All five weaved cloth pieces have been gathered into one completed Dream Cloth.",
+			"glyph": "cloth",
+			"icon": GEAR_ICONS.get("final_cloth"),
+			"tint": Palette.GOLD_SACRED,
 		})
 	for essence_id in ["black", "red", "gold"]:
 		if not GameState.has_essence(essence_id):
